@@ -10,6 +10,7 @@ export function mountCharacterView(
   }
 ) {
   const { user, character, levelProgress, jobs, skills, todayCategoryCounts, dailyCapLimit, catalogs } = bundle;
+  const { config } = catalogs;
   const activeJob = catalogs.jobs.find((j) => j.id === character.currentJobId);
   const hpPct = Math.round((character.hp / Math.max(1, character.maxHp)) * 100);
   const mpPct = Math.round((character.mp / Math.max(1, character.maxMp)) * 100);
@@ -23,16 +24,16 @@ export function mountCharacterView(
             <div>
               <span style="font-size:1.2rem;font-weight:800;color:#facc15;">${user.displayName}</span>
               <span class="pill" style="margin-left:8px;">LV.${character.level} ${activeJob?.name ?? ''}</span>
-              <span class="pill">${user.hasEinkDevice ? '🪪 公會卡 1.3×' : '🌐 外部玩家 1.0×'}</span>
+              <span class="pill">${user.hasEinkDevice ? `🪪 公會卡 ${config.deviceMultiplier}×` : '🌐 外部玩家 1.0×'}</span>
             </div>
-            <button class="rpg-btn warn" id="btn-focus" ${character.mp < catalogs.config.focusBuffMpCost ? 'disabled' : ''}>
-              ⚡ 心流結界 (-${catalogs.config.focusBuffMpCost} MP → 1.5× EXP) ${character.focusBuffCharges > 0 ? `[生效 ×${character.focusBuffCharges}]` : ''}
+            <button class="rpg-btn warn" id="btn-focus" ${character.mp < config.focusBuffMpCost ? 'disabled' : ''}>
+              ⚡ 心流結界 (-${config.focusBuffMpCost} MP → ${config.focusBuffMultiplier}× EXP) ${character.focusBuffCharges > 0 ? `[生效 ×${character.focusBuffCharges}]` : ''}
             </button>
           </div>
 
           <div style="margin-top:12px;">
             <div style="display:flex;justify-content:space-between;font-size:0.86rem;">
-              <span>HP（活力）${character.statusState === 'fatigued' ? '⚠️ 疲憊中 0.8×' : ''}</span>
+              <span>HP（活力）${character.statusState === 'fatigued' ? `⚠️ 疲憊中 ${config.fatigueMultiplier}×` : ''}</span>
               <strong>${character.hp} / ${character.maxHp}</strong>
             </div>
             <div class="stat-bar-wrap"><div class="stat-bar-fill hp-fill ${character.statusState === 'fatigued' ? 'fatigued' : ''}" style="width:${hpPct}%"></div></div>
@@ -64,7 +65,7 @@ export function mountCharacterView(
             ${catalogs.actions
               .map((a) => {
                 const used = todayCategoryCounts[a.category] ?? 0;
-                const capText = a.category === 'rest' ? '不限次' : `今日 ${used}/${dailyCapLimit}${used >= dailyCapLimit ? ' (0.25×)' : ''}`;
+                const capText = a.category === 'rest' ? '不限次' : `今日 ${used}/${dailyCapLimit}${used >= dailyCapLimit ? ` (${config.softCapMultiplier}×)` : ''}`;
                 return `
                   <div class="sub-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
                     <div>

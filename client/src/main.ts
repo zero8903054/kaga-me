@@ -1,5 +1,6 @@
 import './styles/retro.css';
 import { api, connectWs } from './api';
+import { createEditorSession, discardDraft, publishDraft, takeOutdatedDrafts } from './editorSession';
 import type { CharacterBundleResponse, EinkCardPayload, FurnitureDef, ProjectRecord, RoomState, UserSummary } from './types';
 import { mountMapView } from './views/mapView';
 import { mountRoomEditorView } from './views/roomEditorView';
@@ -22,6 +23,10 @@ let projects: ProjectRecord[] = [];
 let charBundle: CharacterBundleResponse | null = null;
 let einkCard: EinkCardPayload | null = null;
 let cleanupView: (() => void) | null = null;
+const editorSession = createEditorSession();
+const REFRESH_RETRY_MS = 3000;
+let refreshSeq = 0;
+let refreshRetryTimer: number | undefined;
 
 function showToast(message: string) {
   const existing = document.querySelector('.toast');
@@ -50,6 +55,9 @@ function showGlimmerModal(skill: { name: string; description: string }) {
 }
 
 async function refreshAll() {
+  refreshSeq += 1;
+  const seq = refreshSeq;
+  window.clearTimeout(refreshRetryTimer);
   try {
     const [uRes, rRes, pRes, cRes, eRes] = await Promise.all([
       api.getUsers(),
@@ -58,6 +66,7 @@ async function refreshAll() {
       api.getCharacter(activeUserId),
       api.getEinkCard(activeUserId)
     ]);
+    if (seq !== refreshSeq) return; // 已有更新的請求，不讓較慢的舊回應蓋掉新資料
     users = uRes.users;
     rooms = rRes.rooms;
     furniture = rRes.furniture;
@@ -66,7 +75,21 @@ async function refreshAll() {
     charBundle = cRes;
     einkCard = eRes;
     renderApp();
+    const outdated = takeOutdatedDrafts(editorSession, rooms);
+    if (outdated.length > 0) {
+      const names = outdated.map((room) => `「${room.name}」`).join('、');
+      showToast(`⚠️ 其他人已更新${names}，你尚未發布的擺設若現在發布會覆蓋對方的版本`);
+    }
   } catch (err) {
+    console.error('[kaga-me] refresh failed', err);
+    if (seq !== refreshSeq) return;
+    // 必須重試到成功為止：漏掉的更新可能是「把房間設為私人」
+    refreshRetryTimer = window.setTimeout(() => void refreshAll(), REFRESH_RETRY_MS);
+    if (charBundle) {
+      // 已有畫面時保留舊資料，避免一次抓取失敗就讓整個畫面（例如無人看管的 Kiosk）消失
+      showToast(`⚠️ 資料更新失敗，畫面可能不是最新：${(err as Error).message}`);
+      return;
+    }
     const root = document.getElementById('app');
     if (root) {
       root.innerHTML = `<div class="app-shell"><div class="rpg-window"><strong>⚠️ 載入失敗</strong><p>${(err as Error).message}</p></div></div>`;
@@ -139,6 +162,7 @@ function renderApp() {
 
   root.querySelector<HTMLSelectElement>('#user-select')!.onchange = (e) => {
     activeUserId = (e.target as HTMLSelectElement).value;
+    editorSession.drafts.clear(); // 草稿屬於原本的使用者，不能用新身分發布
     void refreshAll();
   };
   root.querySelector<HTMLButtonElement>('#btn-kiosk')!.onclick = () => {
@@ -169,20 +193,24 @@ function renderApp() {
       },
       onTriggerNfc: (actionId, label) => void executeCheckin(actionId, label)
     });
-  } else if (activeTab === 'editor' && rooms.length > 0) {
+  } else if (activeTab === 'editor' && rooms.length > 0 && charBundle) {
     cleanupView = mountRoomEditorView(viewRoot, {
       rooms,
       furniture,
       furnitureMap,
       activeFloorId,
       allowPrivate: activeUserId === 'zero',
+      session: editorSession,
+      publishReward: charBundle.catalogs.config.roomPublishReward,
       onSelectFloor: (fid) => {
         activeFloorId = fid;
         renderApp();
       },
-      onPublish: async (roomId, placements) => {
+      onPublish: async (room) => {
         try {
-          const res = await api.saveRoomPlacements(roomId, activeUserId, placements);
+          const res = await publishDraft(editorSession, room, (placements) =>
+            api.saveRoomPlacements(room.id, activeUserId, placements)
+          );
           showToast(
             res.reward.eligible
               ? `✅ 房間擺設已即時同步！獲得空間整備獎勵 <strong>DEX +${res.reward.dex}, REP +${res.reward.rep}, +${res.reward.exp} EXP</strong>`
@@ -195,6 +223,7 @@ function renderApp() {
       },
       onApplyPreset: async (roomId, presetId) => {
         const res = await api.applyPreset(roomId, activeUserId, presetId);
+        discardDraft(editorSession, roomId);
         showToast(`⚡ 已切換模板：<strong>${res.appliedPreset}</strong>`);
         await refreshAll();
       },
@@ -205,11 +234,12 @@ function renderApp() {
       }
     });
   } else if (activeTab === 'character' && charBundle) {
+    const { focusBuffMultiplier } = charBundle.catalogs.config;
     mountCharacterView(viewRoot, charBundle, {
       onCheckin: (actionId) => executeCheckin(actionId),
       onActivateFocus: async () => {
         await api.activateFocus(activeUserId);
-        showToast('⚡ 已啟動《心流結界》！下一次非休息行動獲得 <strong>1.5× EXP</strong>');
+        showToast(`⚡ 已啟動《心流結界》！下一次非休息行動獲得 <strong>${focusBuffMultiplier}× EXP</strong>`);
         await refreshAll();
       },
       onSwitchJob: async (jobId) => {
@@ -229,8 +259,9 @@ function renderApp() {
   }
 }
 
-connectWs(() => {
-  void refreshAll();
+connectWs({
+  onEvent: () => void refreshAll(),
+  onReconnect: () => void refreshAll()
 });
 
 void refreshAll();

@@ -1,13 +1,25 @@
 import { Router } from 'express';
-import { getLocalDateString, type KagaDb, type RoomRuntimeState } from '../db';
+import { getLocalDateString, type KagaDb } from '../db';
 import { applyDailyReset, computeLevelProgress, evaluateRoomPublishReward } from '../rpgEngine';
-import type { FurnitureDef, GameData, RoomPlacement } from '../types';
+import type {
+  ApplyPresetRequest,
+  ApplyPresetResponse,
+  FurnitureDef,
+  GameData,
+  RoomPlacement,
+  RoomResponse,
+  RoomState,
+  RoomsResponse,
+  SavePlacementsRequest,
+  SavePlacementsResponse,
+  ZonePrivacyRequest
+} from '../types';
 import type { WsHub } from '../wsHub';
 
 const VALID_ROTATIONS = new Set([0, 90, 180, 270]);
 
 function validatePlacements(
-  room: RoomRuntimeState,
+  room: RoomState,
   placements: RoomPlacement[],
   furnitureMap: Map<string, FurnitureDef>,
   isOwner: boolean
@@ -80,14 +92,11 @@ export function createRoomsRouter(deps: { db: KagaDb; data: GameData; wsHub: WsH
       propertyAddress: data.config.propertyAddress,
       rooms: db.getRoomsState(),
       furniture: data.furniture
-    });
+    } satisfies RoomsResponse);
   });
 
   router.put('/rooms/:roomId/placements', (req, res) => {
-    const { userId = 'zero', placements } = (req.body ?? {}) as {
-      userId?: string;
-      placements?: RoomPlacement[];
-    };
+    const { userId = 'zero', placements } = (req.body ?? {}) as Partial<SavePlacementsRequest>;
     if (!Array.isArray(placements)) {
       res.status(400).json({ error: '缺少 placements 陣列' });
       return;
@@ -153,11 +162,11 @@ export function createRoomsRouter(deps: { db: KagaDb; data: GameData; wsHub: WsH
 
     const updatedRoom = db.getRoomsState().find((r) => r.id === room.id)!;
     wsHub.broadcast('room:updated', { roomId: room.id });
-    res.json({ room: updatedRoom, reward });
+    res.json({ room: updatedRoom, reward } satisfies SavePlacementsResponse);
   });
 
   router.post('/rooms/:roomId/preset', (req, res) => {
-    const { userId = 'zero', presetId } = (req.body ?? {}) as { userId?: string; presetId?: string };
+    const { userId = 'zero', presetId } = (req.body ?? {}) as Partial<ApplyPresetRequest>;
     const room = db.getRoomsState().find((r) => r.id === req.params.roomId);
     if (!room) {
       res.status(404).json({ error: '找不到該樓層' });
@@ -171,11 +180,11 @@ export function createRoomsRouter(deps: { db: KagaDb; data: GameData; wsHub: WsH
     db.saveRoomPlacements(room.id, preset.placements, userId);
     const updatedRoom = db.getRoomsState().find((r) => r.id === room.id)!;
     wsHub.broadcast('room:updated', { roomId: room.id });
-    res.json({ room: updatedRoom, appliedPreset: preset.name });
+    res.json({ room: updatedRoom, appliedPreset: preset.name } satisfies ApplyPresetResponse);
   });
 
   router.patch('/rooms/:roomId/zones/:zoneId/privacy', (req, res) => {
-    const { isPublic } = (req.body ?? {}) as { isPublic?: boolean };
+    const { isPublic } = (req.body ?? {}) as Partial<ZonePrivacyRequest>;
     if (typeof isPublic !== 'boolean') {
       res.status(400).json({ error: '缺少 isPublic 布林值' });
       return;
@@ -188,7 +197,7 @@ export function createRoomsRouter(deps: { db: KagaDb; data: GameData; wsHub: WsH
     db.setZonePrivacy(room.id, req.params.zoneId, isPublic);
     const updatedRoom = db.getRoomsState().find((r) => r.id === room.id)!;
     wsHub.broadcast('room:updated', { roomId: room.id });
-    res.json({ room: updatedRoom });
+    res.json({ room: updatedRoom } satisfies RoomResponse);
   });
 
   return router;

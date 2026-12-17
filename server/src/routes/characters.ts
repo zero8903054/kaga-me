@@ -1,7 +1,16 @@
 import { Router } from 'express';
 import { getLocalDateString, type KagaDb } from '../db';
 import { activateFocusBuff, applyDailyReset, computeCheckinOutcome, computeLevelProgress } from '../rpgEngine';
-import type { GameData } from '../types';
+import type {
+  CharacterBundleResponse,
+  CheckinRequest,
+  CheckinResponse,
+  FocusResponse,
+  GameData,
+  SwitchJobRequest,
+  SwitchJobResponse,
+  UsersResponse
+} from '../types';
 import type { WsHub } from '../wsHub';
 
 export function createCharactersRouter(deps: {
@@ -22,7 +31,7 @@ export function createCharactersRouter(deps: {
         currentJobId: bundle?.character.currentJobId ?? 'apprentice'
       };
     });
-    res.json({ users });
+    res.json({ users } satisfies UsersResponse);
   });
 
   router.get('/characters/:userId', (req, res) => {
@@ -52,7 +61,7 @@ export function createCharactersRouter(deps: {
         skills: data.skills,
         config: data.config
       }
-    });
+    } satisfies CharacterBundleResponse);
   });
 
   router.post('/characters/:userId/focus', (req, res) => {
@@ -70,11 +79,11 @@ export function createCharactersRouter(deps: {
     }
     db.saveCharacterState(result.nextChar, bundle.jobs, null, null);
     wsHub.broadcast('character:updated', { userId: req.params.userId });
-    res.json({ character: result.nextChar });
+    res.json({ character: result.nextChar } satisfies FocusResponse);
   });
 
   router.post('/characters/:userId/job', (req, res) => {
-    const { jobId } = req.body as { jobId?: string };
+    const { jobId } = req.body as Partial<SwitchJobRequest>;
     if (!jobId) {
       res.status(400).json({ error: '缺少 jobId' });
       return;
@@ -85,15 +94,11 @@ export function createCharactersRouter(deps: {
       return;
     }
     wsHub.broadcast('character:updated', { userId: req.params.userId });
-    res.json({ ok: true, currentJobId: jobId });
+    res.json({ ok: true, currentJobId: jobId } satisfies SwitchJobResponse);
   });
 
   router.post('/actions/checkin', (req, res) => {
-    const { userId, actionId, sourceType = 'nfc_tag' } = req.body as {
-      userId?: string;
-      actionId?: string;
-      sourceType?: string;
-    };
+    const { userId, actionId, sourceType = 'nfc_tag' } = req.body as Partial<CheckinRequest>;
     if (!userId || !actionId) {
       res.status(400).json({ error: '缺少 userId 或 actionId' });
       return;
@@ -149,7 +154,7 @@ export function createCharactersRouter(deps: {
       previousLevel: outcome.previousLevel,
       newlyUnlockedJobs: outcome.newlyUnlockedJobs,
       glimmerSkill: outcome.glimmerSkill
-    });
+    } satisfies CheckinResponse);
   });
 
   return router;

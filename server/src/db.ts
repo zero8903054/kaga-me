@@ -8,16 +8,10 @@ import type {
   CharacterState,
   GameData,
   ProjectSeed,
-  RoomFloorDef,
   RoomPlacement,
+  RoomState,
   UserRecord
 } from './types';
-
-export interface RoomRuntimeState extends RoomFloorDef {
-  placements: RoomPlacement[];
-  updatedBy: string | null;
-  updatedAt: string | null;
-}
 
 export interface CharacterBundle {
   user: UserRecord;
@@ -48,7 +42,7 @@ export interface KagaDb {
     } | null
   ): void;
   switchCharacterJob(userId: string, jobId: string): boolean;
-  getRoomsState(): RoomRuntimeState[];
+  getRoomsState(): RoomState[];
   saveRoomPlacements(roomId: string, placements: RoomPlacement[], updatedBy: string): void;
   setZonePrivacy(roomId: string, zoneId: string, isPublic: boolean): void;
   getRoomPublishHistory(userId: string, localDate: string): { lastRewardedAt: string | null; dailyCount: number };

@@ -223,4 +223,16 @@ describe('kaga-me REST API', () => {
     expect(einkAfterNewDay.body.hp).toBeGreaterThan(0);
     db.close();
   });
+
+  it('shows the configured fatigue multiplier on the E-Ink card', async () => {
+    const data = loadGameData();
+    data.config.fatigueMultiplier = 0.7;
+    const db = createDatabase(':memory:', data);
+    const app = createApp({ db, data, wsHub: createWsHub() });
+    const bundle = db.getCharacterBundle('zero')!;
+    db.saveCharacterState({ ...bundle.character, hp: 0, statusState: 'fatigued' }, bundle.jobs, null, null);
+    const card = await invokeApp(app, 'GET', '/api/eink/zero/card');
+    expect(card.body.buffLabel).toBe('疲憊中 (0.7x)');
+    db.close();
+  });
 });

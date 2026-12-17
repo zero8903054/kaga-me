@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { getLocalDateString, type KagaDb } from '../db';
 import { applyDailyReset } from '../rpgEngine';
-import type { GameData } from '../types';
+import type { EinkCardPayload, GameData } from '../types';
 
 export function createEinkRouter(deps: { db: KagaDb; data: GameData }): Router {
   const { db, data } = deps;
@@ -22,7 +22,7 @@ export function createEinkRouter(deps: { db: KagaDb; data: GameData }): Router {
     const activeJobState = bundle.jobs.find((j) => j.jobId === char.currentJobId);
     const buffLabel =
       char.statusState === 'fatigued'
-        ? '疲憊中 (0.8x)'
+        ? `疲憊中 (${data.config.fatigueMultiplier}x)`
         : char.focusBuffCharges > 0
           ? `心流結界 ×${char.focusBuffCharges}`
           : '狀態良好';
@@ -55,7 +55,7 @@ export function createEinkRouter(deps: { db: KagaDb; data: GameData }): Router {
       buffLabel,
       skillCount: bundle.skills.length,
       syncedAt: new Date().toISOString()
-    });
+    } satisfies EinkCardPayload);
   });
 
   return router;

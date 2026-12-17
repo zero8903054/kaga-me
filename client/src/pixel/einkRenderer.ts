@@ -37,6 +37,13 @@ function drawMonochromeSprite(ctx: CanvasRenderingContext2D, ox: number, oy: num
   ctx.fillRect(ox + 35, oy + 10, 7, 6);
 }
 
+/** 把 UTC 的 ISO 時間轉成瀏覽器當地時間的 MM-DD HH:mm */
+export function formatSyncTime(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function renderEinkGuildCard(canvas: HTMLCanvasElement, card: EinkCardPayload) {
   canvas.width = 296;
   canvas.height = 128;
@@ -102,8 +109,7 @@ export function renderEinkGuildCard(canvas: HTMLCanvasElement, card: EinkCardPay
   ctx.fillStyle = EINK_PALETTE.ink;
   ctx.fillRect(0, 110, 296, 1);
   ctx.font = '9px "PingFang TC", Menlo, sans-serif';
-  const syncShort = card.syncedAt.slice(5, 16).replace('T', ' ');
-  ctx.fillText(`SYNC ${syncShort}`, 6, 123);
+  ctx.fillText(`SYNC ${formatSyncTime(card.syncedAt)}`, 6, 123);
   ctx.textAlign = 'right';
   ctx.fillText(card.deviceBonusLabel, 290, 123);
 }

@@ -76,7 +76,7 @@ export function createLocalDemoApi(storage: Storage = window.localStorage, rng =
       }
 
       return {
-        user: { ...user, level: char.level, currentJobId: char.currentJobId },
+        user,
         character: char,
         levelProgress: computeLevelProgress(char.totalExp, config),
         jobs: store.jobs[userId] ?? [],
@@ -105,10 +105,10 @@ export function createLocalDemoApi(storage: Storage = window.localStorage, rng =
       if (!job?.isUnlocked) throw new Error('該職業尚未解鎖');
       store.characters[userId].currentJobId = jobId;
       saveStore(store);
-      return { ok: true };
+      return { ok: true as const, currentJobId: jobId };
     },
 
-    async checkin(userId: string, actionId: string) {
+    async checkin(userId: string, actionId: string, sourceType = 'nfc_tag') {
       const store = loadStore();
       const today = getTodayStr();
       const user = store.users.find((u) => u.id === userId)!;
@@ -148,6 +148,7 @@ export function createLocalDemoApi(storage: Storage = window.localStorage, rng =
         userId,
         actionId: action.id,
         category: action.category,
+        sourceType,
         expGained: outcome.expGained,
         statDelta: outcome.statDelta,
         glimmerSkillId: outcome.glimmerSkill?.id ?? null,
@@ -158,7 +159,8 @@ export function createLocalDemoApi(storage: Storage = window.localStorage, rng =
       return {
         expGained: outcome.expGained,
         statDelta: outcome.statDelta,
-        multipliers: outcome.multipliers as unknown as Record<string, number>,
+        levelProgress: computeLevelProgress(outcome.nextCharacter.totalExp, config),
+        multipliers: outcome.multipliers,
         leveledUp: outcome.leveledUp,
         previousLevel: outcome.previousLevel,
         newlyUnlockedJobs: outcome.newlyUnlockedJobs,
@@ -212,6 +214,7 @@ export function createLocalDemoApi(storage: Storage = window.localStorage, rng =
           userId,
           actionId: 'room-publish',
           category: 'room_editor',
+          sourceType: 'room_editor',
           expGained: reward.exp,
           statDelta: { dex: reward.dex, rep: reward.rep },
           glimmerSkillId: null,
@@ -287,7 +290,7 @@ export function createLocalDemoApi(storage: Storage = window.localStorage, rng =
         rep: bundle.character.rep,
         buffLabel:
           bundle.character.statusState === 'fatigued'
-            ? '疲憊中 (0.8x)'
+            ? `疲憊中 (${config.fatigueMultiplier}x)`
             : bundle.character.focusBuffCharges > 0
               ? `心流結界 ×${bundle.character.focusBuffCharges}`
               : '狀態良好',

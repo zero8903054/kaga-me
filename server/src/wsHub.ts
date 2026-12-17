@@ -1,15 +1,11 @@
 import type { Server } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-
-export interface WsEvent {
-  type: 'room:updated' | 'character:updated' | 'project:updated';
-  payload: unknown;
-  timestamp: string;
-}
+import type { WsEvent } from './types';
 
 export interface WsHub {
   attach(server: Server): void;
   broadcast(type: WsEvent['type'], payload: unknown): void;
+  close(): void;
 }
 
 export function createWsHub(): WsHub {
@@ -38,6 +34,11 @@ export function createWsHub(): WsHub {
           client.send(msg);
         }
       }
+    },
+    close() {
+      if (!wss) return;
+      for (const client of wss.clients) client.terminate();
+      wss.close();
     }
   };
 }

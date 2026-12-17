@@ -5,6 +5,9 @@ import type {
   CharacterState,
   GameConfig,
   JobDef,
+  LevelProgress,
+  MultiplierBreakdown,
+  RoomPublishReward,
   SkillDef,
   StatKey
 } from './types';
@@ -22,15 +25,6 @@ export interface CheckinInput {
   today: string;
   config: GameConfig;
   rng?: () => number;
-}
-
-export interface MultiplierBreakdown {
-  device: number;
-  fatigue: number;
-  focus: number;
-  jobPassive: number;
-  skillBonus: number;
-  softCap: number;
 }
 
 export interface CheckinOutcome {
@@ -63,11 +57,7 @@ export function applyDailyReset(
   };
 }
 
-export function computeLevelProgress(totalExp: number, config: GameConfig): {
-  level: number;
-  currentLevelExp: number;
-  nextLevelExp: number;
-} {
+export function computeLevelProgress(totalExp: number, config: GameConfig): LevelProgress {
   let level = 1;
   let remaining = Math.max(0, totalExp);
   let needed = config.expBasePerLevel;
@@ -252,7 +242,7 @@ export function evaluateRoomPublishReward(input: {
   dailyRewardCount: number;
   nowIso: string;
   config: GameConfig;
-}): { eligible: boolean; reason?: string; dex: number; rep: number; exp: number } {
+}): RoomPublishReward {
   const { lastRewardedAt, dailyRewardCount, nowIso, config } = input;
   if (dailyRewardCount >= config.roomPublishMaxDailyRewards) {
     return {

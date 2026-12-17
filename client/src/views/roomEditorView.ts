@@ -1,4 +1,5 @@
-import type { FurnitureDef, RoomPlacement, RoomState } from '../types';
+import type { FurnitureDef, GameConfig, RoomPlacement, RoomState } from '../types';
+import { editPlacements, placementsFor, type EditorSession } from '../editorSession';
 import { canPlaceFurniture, getRotatedSize } from '../pixel/gridHelpers';
 import { drawFloorRoom } from '../pixel/tileRenderer';
 
@@ -10,17 +11,19 @@ export function mountRoomEditorView(
     furnitureMap: Map<string, FurnitureDef>;
     activeFloorId: string;
     allowPrivate: boolean;
+    session: EditorSession;
+    publishReward: GameConfig['roomPublishReward'];
     onSelectFloor: (floorId: string) => void;
-    onPublish: (roomId: string, placements: RoomPlacement[]) => Promise<void>;
+    onPublish: (room: RoomState) => Promise<void>;
     onApplyPreset: (roomId: string, presetId: string) => Promise<void>;
     onTogglePrivacy: (roomId: string, zoneId: string, isPublic: boolean) => Promise<void>;
   }
 ): () => void {
   const sourceRoom = state.rooms.find((r) => r.id === state.activeFloorId) ?? state.rooms[0];
-  let draftPlacements: RoomPlacement[] = sourceRoom.placements.map((p) => ({ ...p }));
-  let selectedFurnitureId = state.furniture[0]?.id ?? '';
-  let rotation: 0 | 90 | 180 | 270 = 0;
-  let eraseMode = false;
+  const { session, publishReward } = state;
+  const selectedFurnitureId = () => session.selectedFurnitureId ?? state.furniture[0]?.id ?? '';
+  const rotateLabel = () => `旋轉 90° (${session.rotation}°)`;
+  const eraseLabel = () => `移除模式：${session.eraseMode ? '開（點家具刪除）' : '關'}`;
   let hoverTile: { x: number; y: number } | null = null;
   const tileSize = 28;
 
@@ -29,14 +32,14 @@ export function mountRoomEditorView(
       <div class="rpg-window">
         <div style="font-weight:800;margin-bottom:8px;color:#facc15;">🪑 實拍家具庫</div>
         <div class="controls-row" style="margin-bottom:8px;">
-          <button class="rpg-btn" id="ed-rotate">旋轉 90° (0°)</button>
-          <button class="rpg-btn danger" id="ed-erase">移除模式：關</button>
+          <button class="rpg-btn" id="ed-rotate">${rotateLabel()}</button>
+          <button class="rpg-btn danger ${session.eraseMode ? 'active' : ''}" id="ed-erase">${eraseLabel()}</button>
         </div>
         <div class="palette-scroll" id="ed-palette">
           ${state.furniture
             .map(
               (f) => `
-            <button class="rpg-btn ${f.id === selectedFurnitureId ? 'active' : ''}" data-fid="${f.id}" style="text-align:left;font-size:0.78rem;">
+            <button class="rpg-btn ${f.id === selectedFurnitureId() ? 'active' : ''}" data-fid="${f.id}" style="text-align:left;font-size:0.78rem;">
               <span style="display:inline-block;width:10px;height:10px;background:${f.color};border:1px solid #fff;margin-right:6px;"></span>
               ${f.name} (${f.w}×${f.h})
             </button>`
@@ -66,7 +69,7 @@ export function mountRoomEditorView(
       <div class="card-list">
         <div class="rpg-window">
           <div style="font-weight:800;margin-bottom:8px;color:#34d399;">✨ 發布同步</div>
-          <button class="rpg-btn primary" id="ed-publish" style="width:100%;">發布佈置（+2 DEX, +5 REP）</button>
+          <button class="rpg-btn primary" id="ed-publish" style="width:100%;">發布佈置（+${publishReward.dex} DEX, +${publishReward.rep} REP）</button>
           <div style="font-size:0.76rem;color:#cbd5e1;margin-top:6px;">
             將即時透過 WebSocket 同步至所有連線畫面與據點大螢幕 Kiosk。
           </div>
@@ -109,7 +112,7 @@ export function mountRoomEditorView(
   canvas.height = sourceRoom.heightTiles * tileSize;
   const ctx = canvas.getContext('2d')!;
 
-  const draftRoom = (): RoomState => ({ ...sourceRoom, placements: draftPlacements });
+  const draftRoom = (): RoomState => ({ ...sourceRoom, placements: placementsFor(session, sourceRoom) });
 
   const renderCanvas = () => {
     const room = draftRoom();
@@ -119,8 +122,9 @@ export function mountRoomEditorView(
       showNfc: false,
       hidePrivateFurniture: false
     });
-    if (hoverTile && !eraseMode) {
-      const def = state.furnitureMap.get(selectedFurnitureId);
+    if (hoverTile && !session.eraseMode) {
+      const { rotation } = session;
+      const def = state.furnitureMap.get(selectedFurnitureId());
       if (def) {
         const check = canPlaceFurniture(room, def, hoverTile.x, hoverTile.y, rotation, state.furnitureMap, undefined, state.allowPrivate);
         const { w, h } = getRotatedSize(def.w, def.h, rotation);
@@ -137,24 +141,24 @@ export function mountRoomEditorView(
   renderCanvas();
 
   const toggleRotate = () => {
-    rotation = (((rotation + 90) % 360) as 0 | 90 | 180 | 270);
-    rotateBtn.textContent = `旋轉 90° (${rotation}°)`;
+    session.rotation = ((session.rotation + 90) % 360) as RoomPlacement['rotation'];
+    rotateBtn.textContent = rotateLabel();
     renderCanvas();
   };
 
   rotateBtn.onclick = toggleRotate;
   eraseBtn.onclick = () => {
-    eraseMode = !eraseMode;
-    eraseBtn.textContent = `移除模式：${eraseMode ? '開（點家具刪除）' : '關'}`;
-    eraseBtn.classList.toggle('active', eraseMode);
+    session.eraseMode = !session.eraseMode;
+    eraseBtn.textContent = eraseLabel();
+    eraseBtn.classList.toggle('active', session.eraseMode);
     renderCanvas();
   };
 
   container.querySelectorAll<HTMLButtonElement>('[data-fid]').forEach((btn) => {
     btn.onclick = () => {
-      selectedFurnitureId = btn.dataset.fid!;
-      eraseMode = false;
-      eraseBtn.textContent = '移除模式：關';
+      session.selectedFurnitureId = btn.dataset.fid!;
+      session.eraseMode = false;
+      eraseBtn.textContent = eraseLabel();
       eraseBtn.classList.remove('active');
       container.querySelectorAll('[data-fid]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
@@ -173,50 +177,60 @@ export function mountRoomEditorView(
   });
 
   container.querySelector<HTMLButtonElement>('#ed-publish')!.onclick = () => {
-    void state.onPublish(sourceRoom.id, draftPlacements);
+    void state.onPublish(sourceRoom);
   };
 
-  canvas.onmousemove = (e) => {
+  const tileAt = (e: MouseEvent) => {
     const rect = canvas.getBoundingClientRect();
-    hoverTile = {
+    return {
       x: Math.floor(((e.clientX - rect.left) / rect.width) * sourceRoom.widthTiles),
       y: Math.floor(((e.clientY - rect.top) / rect.height) * sourceRoom.heightTiles)
     };
+  };
+
+  canvas.onmousemove = (e) => {
+    hoverTile = tileAt(e);
     renderCanvas();
   };
 
-  canvas.onclick = () => {
-    if (!hoverTile) return;
-    if (eraseMode) {
-      const idx = draftPlacements.findIndex((p) => {
+  canvas.onclick = (e) => {
+    const tile = tileAt(e);
+    hoverTile = tile;
+    const placements = placementsFor(session, sourceRoom);
+    if (session.eraseMode) {
+      const idx = placements.findIndex((p) => {
         const def = state.furnitureMap.get(p.furnitureId);
         if (!def) return false;
         const { w, h } = getRotatedSize(def.w, def.h, p.rotation);
         return (
-          hoverTile!.x >= p.gridX &&
-          hoverTile!.x < p.gridX + w &&
-          hoverTile!.y >= p.gridY &&
-          hoverTile!.y < p.gridY + h
+          tile.x >= p.gridX &&
+          tile.x < p.gridX + w &&
+          tile.y >= p.gridY &&
+          tile.y < p.gridY + h
         );
       });
       if (idx >= 0) {
-        draftPlacements.splice(idx, 1);
+        editPlacements(session, sourceRoom, placements.filter((_, i) => i !== idx));
         renderCanvas();
       }
       return;
     }
 
-    const def = state.furnitureMap.get(selectedFurnitureId);
+    const { rotation } = session;
+    const def = state.furnitureMap.get(selectedFurnitureId());
     if (!def) return;
-    const check = canPlaceFurniture(draftRoom(), def, hoverTile.x, hoverTile.y, rotation, state.furnitureMap, undefined, state.allowPrivate);
+    const check = canPlaceFurniture(draftRoom(), def, tile.x, tile.y, rotation, state.furnitureMap, undefined, state.allowPrivate);
     if (!check.ok) return;
-    draftPlacements.push({
-      id: `item-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      furnitureId: def.id,
-      gridX: hoverTile.x,
-      gridY: hoverTile.y,
-      rotation
-    });
+    editPlacements(session, sourceRoom, [
+      ...placements,
+      {
+        id: `item-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        furnitureId: def.id,
+        gridX: tile.x,
+        gridY: tile.y,
+        rotation
+      }
+    ]);
     renderCanvas();
   };
 

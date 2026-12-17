@@ -3,24 +3,14 @@ import roomsJson from '../../data/rooms.json';
 import jobsJson from '../../data/jobs.json';
 import projectsJson from '../../data/projects.json';
 import type { GameConfig, JobDef } from '../../server/src/types';
-import type { CharacterData, ProjectRecord, RoomState, UserSummary } from './types';
+import type { ActivityLogRecord, CharacterState, ProjectRecord, RoomState, UserSummary } from './types';
 
 export interface DemoStore {
   users: UserSummary[];
-  characters: Record<string, CharacterData>;
+  characters: Record<string, CharacterState>;
   jobs: Record<string, Array<{ jobId: string; masteryStar: number; jobExp: number; isUnlocked: boolean }>>;
   skills: Record<string, Array<{ skillId: string; unlockedViaGlimmer: boolean; unlockedAt: string }>>;
-  logs: Array<{
-    id: number;
-    userId: string;
-    actionId: string;
-    category: string;
-    expGained: number;
-    statDelta: Record<string, number>;
-    glimmerSkillId: string | null;
-    localDate: string;
-    createdAt: string;
-  }>;
+  logs: ActivityLogRecord[];
   rooms: RoomState[];
   projects: ProjectRecord[];
 }
@@ -43,7 +33,7 @@ export function buildInitialDemoStore(): DemoStore {
   ];
 
   const users: UserSummary[] = [];
-  const characters: Record<string, CharacterData> = {};
+  const characters: Record<string, CharacterState> = {};
   const charJobs: DemoStore['jobs'] = {};
   const charSkills: DemoStore['skills'] = {
     zero: [{ skillId: 'skill-speed-notes', unlockedViaGlimmer: true, unlockedAt: now }],
