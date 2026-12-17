@@ -57,6 +57,15 @@ describe.each([
     expect(res.status).toBe(dev ? 200 : 404);
   });
 
+  it('does not let other websites read the API', async () => {
+    running = await startServer({ port: 0, dbPath: ':memory:', dev, hmr: false });
+    const res = await fetch(`http://127.0.0.1:${running.port}/api/users`, {
+      headers: { Origin: 'https://example.com' }
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
   // 系統沒有登入機制，直接開放區網等於讓同一個 Wi-Fi 的人都能修改資料
   it.skipIf(!lanAddress)('is not reachable through the LAN address', async () => {
     running = await startServer({ port: 0, dbPath: ':memory:', dev, hmr: false });

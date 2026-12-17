@@ -6,24 +6,27 @@
   "scripts": {
     "dev": "tsx watch server/src/index.ts",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "start": "NODE_ENV=production node --import tsx server/src/index.ts",
+    "backup": "node --import tsx scripts/backup.ts"
   },
   "dependencies": {
-    "cors": "^2.8.5",
     "express": "^5.1.0",
+    "tsx": "^4.23.16",
     "ws": "^8.18.1"
   },
   "devDependencies": {
-    "@types/cors": "^2.8.17",
     "@types/express": "^5.0.1",
     "@types/node": "^22.15.0",
     "@types/supertest": "^6.0.3",
     "@types/ws": "^8.18.1",
     "concurrently": "^9.1.2",
     "supertest": "^7.1.0",
-    "tsx": "^4.19.3",
     "typescript": "^5.8.3",
     "vite": "^6.3.2",
     "vitest": "^3.1.2"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }

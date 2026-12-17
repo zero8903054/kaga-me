@@ -1,5 +1,4 @@
 import express from 'express';
-import cors from 'cors';
 import type { KagaDb } from './db';
 import type { GameData } from './types';
 import type { WsHub } from './wsHub';
@@ -15,7 +14,6 @@ export function createApp(deps: {
   rng?: () => number;
 }) {
   const app = express();
-  app.use(cors());
   app.use(express.json());
 
   app.get('/api/health', (_req, res) => {

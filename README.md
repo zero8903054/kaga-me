@@ -18,6 +18,8 @@ npm run dev
 
 - 單一入口：`http://localhost:5173`（整合 Vite 前端、Express `/api`、WebSocket `/ws` 與本機 SQLite `data/kaga-me.sqlite`）
 - 執行測試：`npm test`
+- 正式執行：`npm run build && npm start`；據點 iMac 的安裝與維護見 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+- 需要 Node.js 22.18 以上（建議 24）
 
 ## 企劃與規格文件
 
@@ -27,4 +29,5 @@ npm run dev
 | [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) | 完整 RPG 機制（五維＋REP、DQ6 轉職、SaGa 閃燈泡、離線城鎮生態） |
 | [docs/SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md) | 主機伺服器、半自動點陣房間編輯器、生活誌與橫濱市財政儀表板式公民參與 |
 | [docs/HARDWARE_SPEC.md](docs/HARDWARE_SPEC.md) | E-Ink 電子紙冒險者公會卡規格（ESP32-S3 ＋ 2.9 吋四灰階 ＋ NFC） |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | 據點 iMac 安裝、更新、退版、備份還原與分工 |
 | [docs/superpowers/specs/2026-12-15-kaga-me-mvp-design.md](docs/superpowers/specs/2026-12-15-kaga-me-mvp-design.md) | Phase 1 Web 主機 MVP 設計規格（含白山台 8-112 實測平面圖） |

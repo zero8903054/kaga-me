@@ -20,6 +20,7 @@ build/
 
 # Local SQLite database & superpowers scratch
 data/kaga-me.sqlite*
+data/backups/
 .superpowers/
 
 # Python

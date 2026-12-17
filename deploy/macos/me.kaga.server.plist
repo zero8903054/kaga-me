@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 安裝到 /Library/LaunchDaemons/。開機即啟動（不需登入），當掉自動重開。步驟見 docs/DEPLOYMENT.md -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>me.kaga.server</string>
+  <key>UserName</key>
+  <string>kaga</string>
+  <key>WorkingDirectory</key>
+  <string>/Users/kaga/kaga-me</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/node</string>
+    <string>--import</string>
+    <string>tsx</string>
+    <string>server/src/index.ts</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>NODE_ENV</key>
+    <string>production</string>
+    <key>PORT</key>
+    <string>5173</string>
+    <key>KAGA_DB_PATH</key>
+    <string>/Users/kaga/kaga-me-data/kaga-me.sqlite</string>
+    <key>TZ</key>
+    <string>Asia/Tokyo</string>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/Users/kaga/kaga-me-data/logs/server.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/kaga/kaga-me-data/logs/server.log</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+</dict>
+</plist>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 安裝到 /Library/LaunchDaemons/。每天 04:00（iMac 系統時區）備份資料庫。步驟見 docs/DEPLOYMENT.md -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>me.kaga.backup</string>
+  <key>UserName</key>
+  <string>kaga</string>
+  <key>WorkingDirectory</key>
+  <string>/Users/kaga/kaga-me</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/node</string>
+    <string>--import</string>
+    <string>tsx</string>
+    <string>scripts/backup.ts</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>KAGA_DB_PATH</key>
+    <string>/Users/kaga/kaga-me-data/kaga-me.sqlite</string>
+    <key>TZ</key>
+    <string>Asia/Tokyo</string>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/Users/kaga/kaga-me-data/logs/backup.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/kaga/kaga-me-data/logs/backup.log</string>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>4</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+</dict>
+</plist>

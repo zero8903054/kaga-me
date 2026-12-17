@@ -3,7 +3,7 @@ import { startServer } from './server';
 
 const { port } = await startServer({
   port: Number(process.env.PORT ?? 5173),
-  dbPath: path.resolve(process.cwd(), 'data/kaga-me.sqlite'),
+  dbPath: path.resolve(process.env.KAGA_DB_PATH || 'data/kaga-me.sqlite'),
   dev: process.env.NODE_ENV !== 'production'
 });
 

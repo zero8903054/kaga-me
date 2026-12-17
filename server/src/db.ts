@@ -59,7 +59,8 @@ export function getLocalDateString(date = new Date()): string {
 }
 
 export function createDatabase(dbPath: string, data: GameData): KagaDb {
-  const sqlite = new DatabaseSync(dbPath);
+  // 備份程序會短暫鎖住資料庫，等待而不是立刻失敗
+  const sqlite = new DatabaseSync(dbPath, { timeout: 5000 });
   initSchemaAndSeed(sqlite, data, getLocalDateString());
 
   return {
